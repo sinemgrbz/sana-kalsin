@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "Sana Kalsın",
+    "slug": "sana-kalsin",
+    "scheme": "sanakalsin",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FCF9F2",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.sanakalsin",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Anı sayfalarına fotoğraf eklemek için galerine erişmek istiyoruz. Fotoğraflar cihazında kalır."
+      }
+    },
+    "android": {
+      "package": "app.sanakalsin",
+      "edgeToEdgeEnabled": true
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Sana Kalsın",
+      "shortName": "Sana Kalsın",
+      "lang": "tr",
+      "themeColor": "#D91D3D",
+      "backgroundColor": "#FCF9F2"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Anı sayfalarına fotoğraf eklemek için galerine erişmek istiyoruz. Fotoğraflar cihazında kalır.",
+          "cameraPermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
