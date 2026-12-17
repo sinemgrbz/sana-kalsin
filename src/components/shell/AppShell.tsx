@@ -13,7 +13,7 @@ import { colors, radius } from '@/theme/tokens';
 type Tab = { href: '/' | '/defter' | '/kitaplar'; label: string; icon: IconName; match: (p: string) => boolean };
 
 const TABS: Tab[] = [
-  { href: '/', label: 'Bugün', icon: 'today', match: (p) => p === '/' },
+  { href: '/', label: 'Ana sayfa', icon: 'home', match: (p) => p === '/' },
   { href: '/defter', label: 'Defter', icon: 'notebook', match: (p) => p.startsWith('/defter') || p.startsWith('/sayfa') },
   { href: '/kitaplar', label: 'Kitaplarım', icon: 'books', match: (p) => p.startsWith('/kitaplar') },
 ];
@@ -21,7 +21,7 @@ const TABS: Tab[] = [
 /** Tam ekran odak modları: menü gizlenir. */
 const FOCUS = [/^\/duzenle/, /^\/onizleme/];
 /** Telefonda alt menünün göründüğü ana ekranlar. */
-const COMPACT_TABS = [/^\/$/, /^\/defter$/, /^\/kitaplar$/];
+const COMPACT_TABS = [/^\/$/, /^\/defter$/, /^\/kitaplar$/, /^\/ayarlar$/];
 
 const HideCtx = createContext<(v: boolean) => void>(() => {});
 
@@ -44,7 +44,7 @@ export function useNavVisible(): boolean {
 
 /**
  * Uygulama kabuğu. Aynı gezinme üç biçimde:
- * telefon → alt menü + yeni anı düğmesi, tablet → ikon rayı, masaüstü → yan menü.
+ * telefon → ortasında "Yeni anı" düğmesi olan alt menü, tablet → ikon rayı, masaüstü → yan menü.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const L = useLayout();
@@ -70,37 +70,49 @@ export function AppShell({ children }: { children: ReactNode }) {
 function useNav() {
   const router = useRouter();
   const path = usePathname();
-  return { path, go: (href: string) => router.navigate(href as never) };
+  // Ana menü sekme gibi davranır: hedef yığında zaten varsa ona geri döner, yoksa
+  // bulunduğu ekranın yerine açılır. (navigate, yığındaki eski bir ekrana dönmüyordu:
+  // ör. Bugün → Ayarlar → Bugün, Ayarlar'da kalıyordu.)
+  return {
+    path,
+    go: (href: string) => {
+      if (href === path) return;
+      if (href === '/yeni') router.push(href as never);
+      else router.dismissTo(href as never);
+    },
+  };
 }
 
+/**
+ * Telefonda alt menü. "Yeni anı" yüzen bir düğme değil, menünün tam ortasında
+ * etiketli bir düğme: içeriğin üstüne binmez, ne işe yaradığı yazıyla belli,
+ * başparmağın en kolay ulaştığı yerde durur.
+ */
 function BottomBar() {
   const insets = useSafeAreaInsets();
   const { path, go } = useNav();
-  return (
-    <>
-      <Touchable
-        accessibilityRole="button"
-        accessibilityLabel="Yeni anı"
-        onPress={() => go('/yeni')}
-        hoverStyle={{ backgroundColor: '#C3173A' }}
-        style={[styles.fab, { bottom: BOTTOM_BAR_H + insets.bottom + 14 }]}
-      >
-        <Icon name="plus" size={28} color="#FFFFFF" />
-      </Touchable>
-      <View accessibilityRole="tablist" style={[styles.bottom, { height: BOTTOM_BAR_H + insets.bottom, paddingBottom: insets.bottom }]}>
-        {TABS.map((t) => {
-          const on = t.match(path);
-          return (
-            <Touchable key={t.href} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => go(t.href)} style={styles.bottomTab}>
-              <View style={[styles.pill, on ? { backgroundColor: colors.cream } : null]}>
-                <Icon name={t.icon} size={23} color={on ? colors.cherry : colors.ink2} />
-              </View>
-              <Text style={[styles.tabText, on ? { color: colors.cherry, fontFamily: ui.bodyBold } : null]}>{t.label}</Text>
-            </Touchable>
-          );
-        })}
+  const tab = (t: { href: string; label: string; icon: IconName; on: boolean }) => (
+    <Touchable key={t.href} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: t.on }} onPress={() => go(t.href)} style={styles.bottomTab}>
+      <View style={[styles.pill, t.on ? { backgroundColor: colors.cream } : null]}>
+        <Icon name={t.icon} size={22} color={t.on ? colors.cherry : colors.ink2} />
       </View>
-    </>
+      <Text numberOfLines={1} style={[styles.tabText, t.on ? { color: colors.cherry, fontFamily: ui.bodyBold } : null]}>
+        {t.label}
+      </Text>
+    </Touchable>
+  );
+  const items = [...TABS.map((t) => ({ href: t.href as string, label: t.label, icon: t.icon, on: t.match(path) })), { href: '/ayarlar', label: 'Ayarlar', icon: 'settings' as IconName, on: path === '/ayarlar' }];
+  return (
+    <View accessibilityRole="tablist" style={[styles.bottom, { height: BOTTOM_BAR_H + insets.bottom, paddingBottom: insets.bottom }]}>
+      {items.slice(0, 2).map(tab)}
+      <Touchable accessibilityRole="button" accessibilityLabel="Yeni anı ekle" onPress={() => go('/yeni')} style={styles.bottomTab}>
+        <View style={styles.newBtn}>
+          <Icon name="plus" size={24} color="#FFFFFF" />
+        </View>
+        <Text style={[styles.tabText, { color: colors.cherry, fontFamily: ui.bodyBold }]}>Yeni anı</Text>
+      </Touchable>
+      {items.slice(2).map(tab)}
+    </View>
   );
 }
 
@@ -182,30 +194,28 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     flexDirection: 'row',
-    paddingHorizontal: 20,
+    paddingHorizontal: 6,
+    zIndex: 6,
     backgroundColor: 'rgba(252,249,242,0.97)',
     borderTopWidth: 1,
     borderTopColor: colors.line,
     ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(10px)' } as object) : null),
   },
   bottomTab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  tabText: { fontFamily: ui.bodySemi, fontSize: 11.5, color: colors.ink2 },
-  fab: {
-    position: 'absolute',
-    right: 20,
-    width: 58,
-    height: 58,
-    borderRadius: 20,
+  pill: { width: 52, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  tabText: { fontFamily: ui.bodySemi, fontSize: 11, color: colors.ink2 },
+  newBtn: {
+    width: 52,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: colors.cherry,
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 6,
     shadowColor: colors.cherry,
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
   },
   rail: { alignItems: 'center', borderRightWidth: 1, borderRightColor: colors.line, backgroundColor: colors.bg },
   railNew: { width: 54, height: 54, borderRadius: 18, backgroundColor: colors.cherry, alignItems: 'center', justifyContent: 'center' },

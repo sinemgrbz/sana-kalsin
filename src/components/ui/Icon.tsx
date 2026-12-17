@@ -3,6 +3,7 @@ import { colors } from '@/theme/tokens';
 
 /** Uygulamanın kendi ikon seti (yazı tipi ikonu yüklemez, her platformda aynı görünür). */
 const ICONS = {
+  home: (c: string) => <Path d="M4 10.5L12 4l8 6.5V19a1.5 1.5 0 01-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 014 19z" stroke={c} strokeWidth={1.9} strokeLinejoin="round" fill="none" />,
   today: (c: string) => (
     <>
       <Circle cx={12} cy={12} r={4} stroke={c} strokeWidth={1.9} fill="none" />

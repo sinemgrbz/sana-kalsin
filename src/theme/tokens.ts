@@ -15,16 +15,19 @@ export const palette = {
 
 export const colors = {
   ...palette,
-  bg: palette.warmWhite,
+  // Arayüz zemini: daha ferah, nötre yakın sıcak beyaz; ikincil yüzeyler açık taş grisi.
+  warmWhite: '#FAF9F7',
+  paper: '#F1EFEB',
+  bg: '#FAF9F7',
   surface: '#FFFFFF',
   ink2: '#57514A',
   ink3: '#3A3631',
   muted: '#7A746D',
-  line: 'rgba(37,34,31,0.10)',
+  line: 'rgba(37,34,31,0.08)',
   lineStrong: 'rgba(37,34,31,0.22)',
   scrim: 'rgba(37,34,31,0.36)',
   onCherry: '#FFFFFF',
-  desk: palette.paper,
+  desk: '#F1EFEB',
 } as const;
 
 /** Sayfa (kâğıt) renkleri: arayüzden bağımsız, varsayılan düz beyaz / kırık beyaz. */

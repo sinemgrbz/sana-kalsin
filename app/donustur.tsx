@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { FamilyArt } from '@/art/Art';
 import { Icon } from '@/components/ui/Icon';
-import { Body, Button, H1, IconButton, Screen, Sheet, Small, Touchable } from '@/components/ui/kit';
+import { Body, Button, IconButton, Screen, Sheet, Small, Touchable, PageTitle } from '@/components/ui/kit';
 import { make } from '@/domain/elements';
 import { useLayout } from '@/layout/useLayout';
 import { handOff } from '@/services/handoff';
@@ -118,7 +118,7 @@ export default function Transform() {
       <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: -10, minHeight: 44 }}>
         <IconButton icon="back" label="Geri" onPress={() => (router.canGoBack() ? router.back() : router.replace('/yeni'))} />
       </View>
-      <H1 style={{ fontSize: L.isCompact ? 32 : 42, lineHeight: L.isCompact ? 35 : 45 }}>Fotoğrafı çizime dönüştür</H1>
+      <PageTitle>Fotoğrafı çizime dönüştür</PageTitle>
       <View style={[{ marginTop: 20, gap: 22 }, L.isWide ? { flexDirection: 'row', alignItems: 'flex-start', gap: 36 } : null]}>
         {left}
         {right}

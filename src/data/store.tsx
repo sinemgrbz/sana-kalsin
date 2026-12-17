@@ -108,9 +108,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const store = useMemo<Store>(() => {
-    const show = data.profile.showSamples;
-    const pages = data.pages.filter((p) => show || !p.sample);
-    const books = data.books.filter((b) => show || !b.sample);
+    const pages = data.pages.filter((p) => !p.sample);
+    const books = data.books.filter((b) => !b.sample);
     return {
       ready,
       data,

@@ -16,6 +16,7 @@ import { useLayout } from '@/layout/useLayout';
 import { PageCanvas } from '@/page/PageCanvas';
 import { paperShadow } from '@/page/PageThumb';
 import { takeHandOff } from '@/services/handoff';
+import { samplePages } from '@/data/seed';
 import { pickPhoto } from '@/services/photos';
 import { pageFontOptions, ui } from '@/theme/fonts';
 import { colors, inkColors, PAGE_H, PAGE_W, pageColors, radius } from '@/theme/tokens';
@@ -23,15 +24,25 @@ import { colors, inkColors, PAGE_H, PAGE_W, pageColors, radius } from '@/theme/t
 type Panel = 'add' | 'stickers' | 'draw' | 'bg';
 type Snapshot = Pick<Page, 'els' | 'bg' | 'texture'>;
 
-const TOOLS: { key: Panel; label: string; icon: IconName }[] = [
-  { key: 'add', label: 'Ekle', icon: 'plus' },
-  { key: 'stickers', label: 'Çizimler', icon: 'heart' },
-  { key: 'draw', label: 'Kalem', icon: 'pen' },
-  { key: 'bg', label: 'Sayfa', icon: 'paper' },
+const TOOLS: { key: Panel; label: string; icon: IconName; hint: string }[] = [
+  { key: 'add', label: 'Ekle', icon: 'plus', hint: 'Sayfana ne koymak istersin? Birine dokun, sayfaya eklensin.' },
+  { key: 'stickers', label: 'Süsler', icon: 'heart', hint: 'Bir çizime dokun, sayfaya eklensin. Sonra sürükleyip yerleştir.' },
+  { key: 'draw', label: 'Kalem', icon: 'pen', hint: 'Bir renk seç ve sayfanın üzerine doğrudan çiz.' },
+  { key: 'bg', label: 'Sayfa', icon: 'paper', hint: 'Kâğıdın rengi, dokusu ve sayfanın tarihi.' },
 ];
 
+/** Seçili öğenin kullanıcıya görünen adı. */
+function elementName(el: PageElement): string {
+  if (el.t === 'scene') return el.src ? 'Fotoğraf' : 'Çizim';
+  if (el.t === 'sticker') return 'Süs';
+  if (el.t === 'draw') return 'Kalem çizgisi';
+  if (el.t === 'num') return 'Yaş rakamı';
+  if (el.bind) return 'Tarih';
+  return el.t === 'hand' ? 'El yazısı' : 'Yazı';
+}
+
 export default function Editor() {
-  const params = useLocalSearchParams<{ id: string; sablon?: string; tarih?: string }>();
+  const params = useLocalSearchParams<{ id: string; sablon?: string; tarih?: string; ornek?: string }>();
   const router = useRouter();
   const L = useLayout(false);
   const insets = useSafeAreaInsets();
@@ -43,7 +54,10 @@ export default function Editor() {
     const existing = params.id !== 'yeni' ? store.page(String(params.id)) : undefined;
     if (existing) return JSON.parse(JSON.stringify(existing)) as Page;
     const date = params.tarih && params.tarih <= today ? String(params.tarih) : today;
-    const fresh = createPage((params.sablon as TemplateKey) || 'blank', date);
+    const base = createPage((params.sablon as TemplateKey) || 'blank', date);
+    // Örnek bir sayfadan başlanıyorsa onun tasarımını kopyala.
+    const sample = params.ornek ? samplePages.find((p) => p.id === params.ornek) : undefined;
+    const fresh: Page = sample ? { ...base, type: sample.type, bg: sample.bg, els: JSON.parse(JSON.stringify(sample.els)) } : base;
     const extra = takeHandOff();
     return extra.length ? { ...fresh, type: 'photo', els: [...fresh.els, ...extra] } : fresh;
     // Sayfa yalnızca açılışta yüklenir.
@@ -60,6 +74,8 @@ export default function Editor() {
   const [dirty, setDirty] = useState(false);
   const [sheet, setSheet] = useState<'' | 'save' | 'leave'>('');
   const [title, setTitle] = useState(initial.title);
+  /** Az önce eklenen yazının kutusu kendiliğinden açılsın diye. */
+  const [justAdded, setJustAdded] = useState('');
   const drawMode = panel === 'draw';
   const pageRef = useRef(page);
   pageRef.current = page;
@@ -93,7 +109,10 @@ export default function Editor() {
   const add = (el: PageElement) => {
     commit((p) => ({ ...p, els: [...p.els, el] }));
     setSelId(el.id);
+    setJustAdded(el.id);
   };
+  /** Sayfada kullanıcının eklediği bir şey yoksa (yalnızca otomatik tarih satırı varsa) sayfa boştur. */
+  const isEmpty = page.els.every((e) => isText(e) && !!e.bind);
   const remove = (id: string) => {
     commit((p) => ({ ...p, els: p.els.filter((e) => e.id !== id) }));
     setSelId('');
@@ -152,15 +171,29 @@ export default function Editor() {
   );
 
   const y = Math.min(nextY(page), 440);
-  const addPanel = [
-    tile('Fotoğraf', 'photo', addPhoto),
-    tile('Fotoğraftan çizim', 'sparkle', () => router.push('/donustur')),
-    tile('Yazı', 'text', () => add(make.body(y))),
-    tile('El yazısı', 'hand', () => add(make.hand(y))),
-    tile('Başlık', 'text', () => add(make.title(y))),
-    tile('Yaş rakamı', 'number', () => add(make.num(Math.min(y, 300)))),
-    tile('Tarih', 'calendar', () => add(make.date(y))),
+  const addItems: [string, string, IconName, () => void][] = [
+    ['Fotoğraf', 'Bilgisayarından ya da telefonundan bir fotoğraf seç', 'photo', addPhoto],
+    ['Yazı', 'Bugün neler oldu? Birkaç cümle yaz', 'text', () => add(make.body(y))],
+    ['Başlık', 'Sayfanın üstüne büyük bir başlık', 'text', () => add(make.title(y))],
+    ['El yazısı not', 'Kenara kırmızı, küçük bir not', 'hand', () => add(make.hand(y))],
+    ['Yaş rakamı', 'Kaç aylık olduğu, kocaman bir rakamla', 'number', () => add(make.num(Math.min(y, 300)))],
+    ['Tarih', 'Tarih ve yaş kendiliğinden yazılır', 'calendar', () => add(make.date(y))],
+    ['Fotoğraftan çizim', 'Bir fotoğrafı çizime çevir (deneme)', 'sparkle', () => router.push('/donustur')],
   ];
+  const addPanel = L.isCompact
+    ? addItems.map(([label, , icon, fn]) => tile(label, icon, fn))
+    : addItems.map(([label, desc, icon, fn], i) => (
+        <Touchable key={label} accessibilityRole="button" accessibilityLabel={`${label}: ${desc}`} onPress={fn} hoverStyle={{ backgroundColor: colors.cream }} style={[styles.addRow, i < 2 ? { backgroundColor: colors.paper } : null]}>
+          <View style={styles.addIcon}>
+            <Icon name={icon} size={22} color={colors.cherry} />
+          </View>
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text style={styles.addLabel}>{label}</Text>
+            <Text style={styles.addDesc}>{desc}</Text>
+          </View>
+          <Icon name="plus" size={18} color={colors.ink2} />
+        </Touchable>
+      ));
 
   const artPanel = (
     <View style={{ gap: 10 }}>
@@ -229,17 +262,32 @@ export default function Editor() {
 
   const selectionPanel = sel ? (
     <View style={{ gap: 10 }}>
+      <View style={styles.selHint}>
+        <Icon name="select" size={18} color={colors.ink2} />
+        <Text style={styles.selHintText}>
+          {sel.t === 'draw'
+            ? 'Bu çizgiyi sürükleyerek taşıyabilir ya da silebilirsin.'
+            : `Sayfada sürükleyerek taşı. Sağ alt köşedeki yuvarlakla büyüt ya da küçült.${isText(sel) && !sel.bind ? ' Yazıyı aşağıdaki kutuda değiştir.' : ''}`}
+        </Text>
+      </View>
       {isText(sel) && !sel.bind ? (
-        <TextInput
-          accessibilityLabel="Metin"
-          value={sel.text}
-          multiline
-          onChangeText={(text) => setPage((p) => ({ ...p, els: p.els.map((e) => (e.id === sel.id && isText(e) ? { ...e, text } : e)) }))}
-          onFocus={onDragStart}
-          style={styles.input}
-        />
+        <>
+          <Label>Yazı</Label>
+          <TextInput
+            key={sel.id}
+            accessibilityLabel="Yazı"
+            value={sel.text}
+            multiline
+            autoFocus={justAdded === sel.id}
+            selectTextOnFocus={justAdded === sel.id}
+            onChangeText={(text) => setPage((p) => ({ ...p, els: p.els.map((e) => (e.id === sel.id && isText(e) ? { ...e, text } : e)) }))}
+            onFocus={onDragStart}
+            style={styles.input}
+          />
+        </>
       ) : null}
-      {isText(sel) && sel.bind ? <Small>Bu yazı sayfanın tarihinden otomatik hesaplanır.</Small> : null}
+      {isText(sel) && sel.bind ? <Small>Bu yazı sayfanın tarihinden kendiliğinden hesaplanır. Tarihi değiştirmek için “Sayfa” sekmesine bak.</Small> : null}
+      {isText(sel) ? <Label style={{ marginTop: 4 }}>Yazı tipi ve renk</Label> : null}
       {isText(sel) ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
           {pageFontOptions.map((f) => (
@@ -259,6 +307,7 @@ export default function Editor() {
           ))}
         </ScrollView>
       ) : null}
+      <Label style={{ marginTop: 4 }}>Düzenle</Label>
       <View style={styles.selTools}>
         {(
           [
@@ -276,11 +325,30 @@ export default function Editor() {
           </Touchable>
         ))}
       </View>
+      <Button label="Tamam" icon="check" kind="secondary" size="sm" onPress={() => setSelId('')} style={{ alignSelf: 'flex-start', marginTop: 4 }} />
     </View>
   ) : null;
 
-  const panelBody = sel && !drawMode ? selectionPanel : panel === 'add' ? (L.isCompact ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 4 }}>{addPanel}</ScrollView> : <View style={styles.wrapRow}>{addPanel}</View>) : panel === 'stickers' ? artPanel : panel === 'draw' ? drawPanel : bgPanel;
-  const panelTitle = sel && !drawMode ? 'Seçili öğe' : TOOLS.find((t) => t.key === panel)?.label ?? '';
+  const panelBody = sel && !drawMode ? selectionPanel : panel === 'add' ? (L.isCompact ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 4 }}>{addPanel}</ScrollView> : <View style={{ gap: 6 }}>{addPanel}</View>) : panel === 'stickers' ? artPanel : panel === 'draw' ? drawPanel : bgPanel;
+  const showSel = !!sel && !drawMode;
+  const panelHint = showSel ? '' : TOOLS.find((t) => t.key === panel)?.hint ?? '';
+
+  /** Boş sayfada, ne yapılacağını anlatan karşılama kutusu. */
+  const emptyCard =
+    isEmpty && !drawMode ? (
+      <View pointerEvents="box-none" style={styles.emptyWrap}>
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyTitle}>Sayfan hazır, hadi dolduralım</Text>
+          <Text style={styles.emptyText}>
+            {L.isCompact ? 'Aşağıdan' : 'Sağdaki panelden'} bir fotoğraf, yazı ya da süs ekle. Eklediğin her şeyi sayfada sürükleyerek yerleştirebilirsin.
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <Button label="Fotoğraf ekle" icon="photo" size="sm" onPress={addPhoto} />
+            <Button label="Yazı ekle" icon="text" size="sm" kind="secondary" onPress={() => add(make.body(y))} />
+          </View>
+        </View>
+      </View>
+    ) : null;
 
   /* ---------- Yerleşim ---------- */
 
@@ -297,13 +365,12 @@ export default function Editor() {
           {L.isCompact ? '' : ` · ${isNew ? 'yeni sayfa' : page.status === 'draft' ? 'taslak' : TYPE_LABELS[page.type]}`}
         </Text>
       </View>
-      {!L.isCompact ? <Small style={{ marginRight: 12 }}>⌘Z geri al · Sil tuşu öğeyi kaldırır</Small> : null}
-      <Button label="Kaydet" size="sm" onPress={() => setSheet('save')} />
+      <Button label={L.isCompact ? 'Kaydet' : 'Bitti, kaydet'} icon="check" size="sm" onPress={() => setSheet('save')} />
     </View>
   );
 
   const toolButtons = TOOLS.map((t) => {
-    const on = panel === t.key && !(sel && !drawMode);
+    const on = panel === t.key && !showSel;
     return (
       <Touchable
         key={t.key}
@@ -314,7 +381,7 @@ export default function Editor() {
           setPanel(t.key);
         }}
         hoverStyle={{ backgroundColor: 'rgba(37,34,31,0.05)' }}
-        style={[styles.tool, L.isCompact ? { flex: 1 } : { width: 76, height: 68, borderRadius: radius.md }, on && !L.isCompact ? { backgroundColor: colors.cream } : null]}
+        style={[styles.tool, L.isCompact ? { flex: 1 } : { flex: 1, height: 58, borderRadius: radius.md }, on && !L.isCompact ? { backgroundColor: colors.surface, ...styles.tabOn } : null]}
       >
         <Icon name={t.icon} size={23} color={on ? colors.cherry : colors.ink} />
         <Text style={[styles.toolText, on ? { color: colors.cherry } : null]}>{t.label}</Text>
@@ -359,9 +426,11 @@ export default function Editor() {
         <View style={[styles.desk, { paddingVertical: 10 }]}>
           <View style={paperShadow}>
             <PageCanvas page={page} width={pw} birth={birth} editable selectedId={selId} onSelect={setSelId} onDragStart={onDragStart} onMove={onMove} onResize={onResize} drawMode={drawMode} drawColor={drawColor} drawWidth={5} onStroke={onStroke} />
+            {emptyCard}
           </View>
         </View>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingTop: 12 }} keyboardShouldPersistTaps="handled">
+          {panelHint ? <Small style={{ marginBottom: 8 }}>{panelHint}</Small> : <Text style={[styles.panelTitle, { fontSize: 17, marginBottom: 6 }]}>Seçili: {sel ? elementName(sel) : ''}</Text>}
           {panelBody}
         </ScrollView>
         <View accessibilityRole="tablist" style={[styles.tabs, { height: tabsH, paddingBottom: insets.bottom }]}>
@@ -372,24 +441,32 @@ export default function Editor() {
     );
   }
 
-  const side = L.size === 'expanded' ? 340 : 290;
-  const deskW = L.width - 92 - side;
+  const side = L.size === 'expanded' ? 380 : 320;
+  const deskW = L.width - side;
   const deskH = L.height - 60 - insets.top;
   const pw = Math.floor(Math.min(deskW - 64, ((deskH - 56) * PAGE_W) / PAGE_H, 720));
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {topBar}
       <View style={{ flex: 1, flexDirection: 'row' }}>
-        <View accessibilityRole="tablist" style={styles.rail}>
-          {toolButtons}
-        </View>
         <View style={[styles.desk, { flex: 1 }]}>
           <View style={[paperShadow, { shadowRadius: 22, shadowOpacity: 0.18 }]}>
             <PageCanvas page={page} width={pw} birth={birth} editable selectedId={selId} onSelect={setSelId} onDragStart={onDragStart} onMove={onMove} onResize={onResize} drawMode={drawMode} drawColor={drawColor} drawWidth={5} onStroke={onStroke} />
+            {emptyCard}
           </View>
         </View>
         <View style={[styles.side, { width: side }]}>
-          <Text style={styles.panelTitle}>{panelTitle}</Text>
+          <View accessibilityRole="tablist" style={styles.tabBar}>
+            {toolButtons}
+          </View>
+          {showSel && sel ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14, marginBottom: 8, marginLeft: -8 }}>
+              <IconButton icon="back" label="Eklemeye dön" size={36} onPress={() => setSelId('')} />
+              <Text style={[styles.panelTitle, { marginBottom: 0 }]}>Seçili: {elementName(sel)}</Text>
+            </View>
+          ) : (
+            <Text style={styles.panelHint}>{panelHint}</Text>
+          )}
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
             {panelBody}
           </ScrollView>
@@ -406,9 +483,21 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.bg, paddingHorizontal: 8 },
   tool: { alignItems: 'center', justifyContent: 'center', gap: 3 },
   toolText: { fontFamily: ui.bodyBold, fontSize: 11, color: colors.ink },
-  rail: { width: 92, alignItems: 'center', paddingTop: 12, gap: 6, borderRightWidth: 1, borderRightColor: colors.line },
-  side: { paddingHorizontal: 20, paddingTop: 18, borderLeftWidth: 1, borderLeftColor: colors.line },
+  side: { paddingHorizontal: 20, paddingTop: 16, borderLeftWidth: 1, borderLeftColor: colors.line },
+  tabBar: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radius.lg, backgroundColor: colors.paper },
+  tabOn: { shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
   panelTitle: { fontFamily: ui.heading, fontSize: 20, color: colors.ink, marginBottom: 12 },
+  panelHint: { fontFamily: ui.bodySemi, fontSize: 14, lineHeight: 20, color: colors.ink2, marginTop: 14, marginBottom: 12 },
+  addRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.md },
+  addIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  addLabel: { fontFamily: ui.bodyBold, fontSize: 15, color: colors.ink },
+  addDesc: { fontFamily: ui.body, fontSize: 13, lineHeight: 17, color: colors.ink2 },
+  selHint: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: radius.md, backgroundColor: colors.cream },
+  selHintText: { flex: 1, fontFamily: ui.bodySemi, fontSize: 13, lineHeight: 18, color: colors.ink3 },
+  emptyWrap: { position: 'absolute', left: 0, right: 0, top: '28%', alignItems: 'center', paddingHorizontal: 14 },
+  emptyCard: { maxWidth: 320, padding: 18, borderRadius: radius.lg, backgroundColor: colors.cream, borderWidth: 1.5, borderColor: colors.butter, borderStyle: 'dashed', alignItems: 'center' },
+  emptyTitle: { fontFamily: ui.heading, fontSize: 19, color: colors.ink, textAlign: 'center' },
+  emptyText: { fontFamily: ui.body, fontSize: 14, lineHeight: 20, color: colors.ink2, textAlign: 'center', marginTop: 6 },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tile: { width: 88, height: 70, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 4 },
   tileText: { fontFamily: ui.bodyBold, fontSize: 11, lineHeight: 13, color: colors.ink, textAlign: 'center' },
@@ -417,5 +506,5 @@ const styles = StyleSheet.create({
   input: { minHeight: 44, maxHeight: 120, borderWidth: 1.5, borderColor: colors.lineStrong, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, fontFamily: ui.body, fontSize: 15, color: colors.ink, backgroundColor: '#FFFFFF' },
   fontChip: { height: 34, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: colors.paper, justifyContent: 'center' },
   selTools: { flexDirection: 'row', flexWrap: 'wrap' },
-  selTool: { width: 60, height: 58, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  selTool: { width: 56, height: 58, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', gap: 3 },
 });

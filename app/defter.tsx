@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddToBookSheet, NewBookSheet } from '@/book/BookSheets';
 import { Icon } from '@/components/ui/Icon';
-import { Body, Button, Chips, H1, IconButton, Screen, Segmented, Small, Touchable } from '@/components/ui/kit';
+import { Body, Button, Chips, IconButton, Screen, Segmented, Small, Touchable, PageTitle } from '@/components/ui/kit';
 import { useStore } from '@/data/store';
 import { addMonths, ageAt, ageLabel, formatLong, formatShort, MONTHS, monthGrid, parse, todayIso, WEEKDAYS_SHORT } from '@/domain/dates';
 import { groupPages, sortByDate, TYPE_LABELS, type Grouping } from '@/domain/pages';
@@ -178,7 +178,7 @@ export default function Notebook() {
           <Text style={[styles.link, { fontSize: 14 }]}>{pages.length} sayfa</Text>
           {view !== 'calendar' ? <Button label={selMode ? 'Bitti' : 'Seç'} kind="secondary" size="sm" icon={selMode ? undefined : 'select'} onPress={() => (selMode ? finish() : setSelMode(true))} /> : null}
         </View>
-        <H1 style={{ fontSize: L.isCompact ? 44 : 52, lineHeight: L.isCompact ? 46 : 54, marginTop: 4 }}>Defter</H1>
+        <PageTitle style={{ marginTop: 4 }}>Defter</PageTitle>
         <View style={[{ marginTop: 16, gap: 12 }, L.isWide ? { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' } : null]}>
           <Segmented
             label="Görünüm"
@@ -275,7 +275,7 @@ function ageLabelShort(birth: string, date: string) {
 
 const styles = StyleSheet.create({
   link: { fontFamily: ui.bodyHeavy, fontSize: 14, color: colors.cherry },
-  groupNum: { fontFamily: ui.display, fontSize: 46, lineHeight: 44, color: colors.cherry, letterSpacing: -2 },
+  groupNum: { fontFamily: ui.heading, fontSize: 40, lineHeight: 48, color: colors.cherry, letterSpacing: -1 },
   groupLabel: { fontFamily: ui.heading, fontSize: 21, lineHeight: 25, color: colors.ink },
   listHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingBottom: 8, borderBottomWidth: 2, borderBottomColor: colors.ink },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line },

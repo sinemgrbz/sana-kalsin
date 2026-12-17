@@ -1,6 +1,6 @@
 import type { AppData } from '@/domain/types';
 import { kv } from './kv';
-import { initialData, isAppData } from './initial';
+import { initialData, isAppData, withoutSamples } from './initial';
 
 /**
  * Verinin nerede durduğunu soyutlayan arayüz.
@@ -21,7 +21,7 @@ export class LocalRepository implements Repository {
       const raw = await kv.get(KEY);
       if (raw) {
         const parsed: unknown = JSON.parse(raw);
-        if (isAppData(parsed)) return parsed;
+        if (isAppData(parsed)) return withoutSamples(parsed);
       }
     } catch {
       // Bozuk ya da okunamayan veri: örnek veriyle başla, eskisini ezme.

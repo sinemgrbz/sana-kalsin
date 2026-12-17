@@ -7,6 +7,13 @@ import {
   Nunito_700Bold,
   Nunito_800ExtraBold,
 } from '@expo-google-fonts/nunito';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from '@expo-google-fonts/plus-jakarta-sans';
 
 /** useFonts'a verilecek dosyalar. */
 export const fontFiles = {
@@ -22,6 +29,11 @@ export const fontFiles = {
   Nunito_600SemiBold,
   Nunito_700Bold,
   Nunito_800ExtraBold,
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
 };
 
 export type FontKey = 'caveat' | 'kalam' | 'fredoka' | 'nunito';
@@ -46,15 +58,16 @@ export function fontFamily(key: FontKey, weight = 400): string {
   return best[1];
 }
 
-/** Arayüz tipografisi: başlıklar Fredoka, metinler Nunito. */
+// Arayüz artık tek, modern bir sans-serif kullanır (Plus Jakarta Sans).
+// Defter sayfalarının yazı tipleri (Caveat, Kalam, Fredoka, Nunito) bundan bağımsızdır.
 export const ui = {
-  display: fontFamily('fredoka', 600),
-  heading: fontFamily('fredoka', 600),
-  headingMedium: fontFamily('fredoka', 500),
-  body: fontFamily('nunito', 400),
-  bodySemi: fontFamily('nunito', 600),
-  bodyBold: fontFamily('nunito', 700),
-  bodyHeavy: fontFamily('nunito', 800),
+  display: 'PlusJakartaSans_800ExtraBold',
+  heading: 'PlusJakartaSans_700Bold',
+  headingMedium: 'PlusJakartaSans_600SemiBold',
+  body: 'PlusJakartaSans_400Regular',
+  bodySemi: 'PlusJakartaSans_500Medium',
+  bodyBold: 'PlusJakartaSans_600SemiBold',
+  bodyHeavy: 'PlusJakartaSans_700Bold',
   hand: fontFamily('caveat', 700),
 };
 

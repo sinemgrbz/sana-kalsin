@@ -1,14 +1,30 @@
 import type { AppData } from '@/domain/types';
-import { SAMPLE_BIRTH_DATE, sampleBooks, samplePages } from './seed';
+import { SAMPLE_BIRTH_DATE } from './seed';
 
 /** Saf veri yardımcıları: depolamaya dokunmaz, testlerde ve her platformda çalışır. */
 
 export function initialData(): AppData {
   return {
     version: 1,
-    profile: { childName: 'Ömer Taha', birthDate: SAMPLE_BIRTH_DATE, showSamples: true },
-    pages: samplePages.map((p) => ({ ...p })),
-    books: sampleBooks.map((b) => ({ ...b })),
+    profile: { childName: 'Ömer Taha', birthDate: SAMPLE_BIRTH_DATE, showSamples: false },
+    pages: [],
+    books: [],
+  };
+}
+
+/**
+ * Örnek sayfalar artık defterde durmaz; yalnızca "Yeni anı" ekranında
+ * hazır tasarım olarak sunulur. Eski sürümden kalan örnekleri ayıklar.
+ */
+export function withoutSamples(d: AppData): AppData {
+  if (!d.pages.some((p) => p.sample) && !d.books.some((b) => b.sample)) return d;
+  const pages = d.pages.filter((p) => !p.sample);
+  const ids = new Set(pages.map((p) => p.id));
+  return {
+    ...d,
+    profile: { ...d.profile, showSamples: false },
+    pages,
+    books: d.books.filter((b) => !b.sample).map((b) => ({ ...b, pageIds: b.pageIds.filter((x) => ids.has(x)) })),
   };
 }
 

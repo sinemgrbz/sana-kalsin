@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { bookHeight, bookShadow, Cover } from '@/book/BookParts';
 import { NewBookSheet } from '@/book/BookSheets';
-import { Body, Button, H1, Screen, Small, Touchable } from '@/components/ui/kit';
+import { Body, Button, Screen, Small, Touchable, PageTitle } from '@/components/ui/kit';
 import { useStore } from '@/data/store';
 import { FORMAT_LABELS, sortByDate } from '@/domain/pages';
 import { gridFor, useLayout } from '@/layout/useLayout';
@@ -22,7 +22,7 @@ export default function Books() {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', minHeight: 44 }}>
         <Button label="Yeni kitap" icon="plus" kind="secondary" size="sm" onPress={() => setCreating(true)} />
       </View>
-      <H1 style={{ fontSize: L.isCompact ? 44 : 52, lineHeight: L.isCompact ? 46 : 54, marginTop: 4 }}>Kitaplarım</H1>
+      <PageTitle style={{ marginTop: 4 }}>Kitaplarım</PageTitle>
       <Body color={colors.ink2} style={{ marginTop: 6 }}>
         Defter sayfalarından hazırlanan hatıra kitapları.
       </Body>

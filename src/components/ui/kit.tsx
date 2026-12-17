@@ -26,6 +26,11 @@ type TxtProps = TextProps & { style?: StyleProp<TextStyle>; color?: string };
 export function Display({ style, color, ...p }: TxtProps) {
   return <Text accessibilityRole="header" {...p} style={[t.display, color ? { color } : null, style]} />;
 }
+/** Ekran başlığı: her ana ekranda aynı boy ve ağırlık. */
+export function PageTitle({ style, color, ...p }: TxtProps) {
+  const L = useLayout();
+  return <Text accessibilityRole="header" {...p} style={[t.title, L.isCompact ? t.titleCompact : null, color ? { color } : null, style]} />;
+}
 export function H1({ style, color, ...p }: TxtProps) {
   return <Text accessibilityRole="header" {...p} style={[t.h1, color ? { color } : null, style]} />;
 }
@@ -43,12 +48,14 @@ export function Label({ style, color, ...p }: TxtProps) {
 }
 
 const t = StyleSheet.create({
-  display: { fontFamily: ui.display, fontSize: 44, lineHeight: 46, color: colors.ink, letterSpacing: -0.8 },
-  h1: { fontFamily: ui.heading, fontSize: 30, lineHeight: 34, color: colors.ink, letterSpacing: -0.4 },
-  h2: { fontFamily: ui.heading, fontSize: 21, lineHeight: 26, color: colors.ink, letterSpacing: -0.2 },
-  body: { fontFamily: ui.body, fontSize: 16, lineHeight: 23, color: colors.ink },
-  small: { fontFamily: ui.bodySemi, fontSize: 13, lineHeight: 18, color: colors.ink2 },
-  label: { fontFamily: ui.bodyBold, fontSize: 13, lineHeight: 17, color: colors.ink },
+  display: { fontFamily: ui.heading, fontSize: 36, lineHeight: 44, color: colors.ink, letterSpacing: -0.6 },
+  title: { fontFamily: ui.heading, fontSize: 34, lineHeight: 42, color: colors.ink, letterSpacing: -0.6 },
+  titleCompact: { fontSize: 28, lineHeight: 36, letterSpacing: -0.4 },
+  h1: { fontFamily: ui.heading, fontSize: 26, lineHeight: 32, color: colors.ink, letterSpacing: -0.3 },
+  h2: { fontFamily: ui.heading, fontSize: 19, lineHeight: 25, color: colors.ink, letterSpacing: -0.1 },
+  body: { fontFamily: ui.body, fontSize: 15, lineHeight: 23, color: colors.ink },
+  small: { fontFamily: ui.body, fontSize: 13, lineHeight: 19, color: colors.ink2 },
+  label: { fontFamily: ui.bodyBold, fontSize: 13, lineHeight: 18, color: colors.ink },
 });
 
 /* ---------- Basılabilir yüzey (web'de hover) ---------- */

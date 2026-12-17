@@ -49,7 +49,7 @@ export default function BookDetail() {
         <Cover book={book} width={coverW} />
       </View>
       <View style={[{ gap: 6 }, L.isWide ? { flex: 1, paddingBottom: 6 } : { alignItems: 'center', alignSelf: 'stretch' }]}>
-        <H1 style={[{ fontSize: L.isCompact ? 30 : 40, lineHeight: L.isCompact ? 33 : 43 }, L.isCompact ? { textAlign: 'center' } : null]}>{book.title}</H1>
+        <H1 style={[{ fontSize: L.isCompact ? 26 : 32, lineHeight: L.isCompact ? 32 : 40 }, L.isCompact ? { textAlign: 'center' } : null]}>{book.title}</H1>
         <Small style={L.isCompact ? { textAlign: 'center' } : null}>
           {[book.sub, `${FORMAT_LABELS[book.format].label} · ${pages.length} sayfa`, book.numbers ? 'sayfa numaralı' : ''].filter(Boolean).join(' · ')}
         </Small>

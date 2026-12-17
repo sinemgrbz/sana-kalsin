@@ -98,3 +98,45 @@ export function monthGrid(iso: string): (string | null)[] {
   while (cells.length % 7) cells.push(null);
   return cells;
 }
+
+/** Doğumdan `months` ay sonraki ay dönümü (ay sonuna sıkıştırılır). */
+export function monthiversary(birth: string, months: number): string {
+  const B = parse(birth);
+  const y = B.y + Math.floor((B.m - 1 + months) / 12);
+  const m = ((B.m - 1 + months) % 12) + 1;
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${y}-${String(m).padStart(2, '0')}-${String(Math.min(B.d, last)).padStart(2, '0')}`;
+}
+
+/** Bir sonraki ay dönümü: kaçıncı ay, tarihi, kalan gün ve iki dönüm arasındaki ilerleme (0–1). */
+export function nextMonthiversary(birth: string, today: string): { months: number; date: string; daysLeft: number; progress: number } | null {
+  const a = ageAt(birth, today);
+  if (!a) return null;
+  const prev = monthiversary(birth, a.months);
+  const date = monthiversary(birth, a.months + 1);
+  const ms = (iso: string) => {
+    const x = parse(iso);
+    return Date.UTC(x.y, x.m - 1, x.d);
+  };
+  const span = Math.round((ms(date) - ms(prev)) / 86400000);
+  const daysLeft = Math.round((ms(date) - ms(today)) / 86400000);
+  return { months: a.months + 1, date, daysLeft, progress: span ? (span - daysLeft) / span : 0 };
+}
+
+/** Verilen gün bir ay dönümü mü? (Doğum günü dahil değil.) */
+export function isMonthiversary(birth: string, iso: string): boolean {
+  const a = ageAt(birth, iso);
+  return !!a && a.months > 0 && a.days === 0;
+}
+
+export function addDays(iso: string, n: number): string {
+  const x = parse(iso);
+  return toIso(new Date(x.y, x.m - 1, x.d + n));
+}
+
+/** Verilen günün içinde olduğu haftanın pazartesisi. */
+export function weekStart(iso: string): string {
+  const x = parse(iso);
+  const wd = (new Date(x.y, x.m - 1, x.d).getDay() + 6) % 7;
+  return addDays(iso, -wd);
+}

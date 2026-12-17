@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { ageAt, ageLabel, formatLong, monthGrid } from '@/domain/dates';
 import { scaleElement } from '@/domain/elements';
 import { bookSequence, bookSpreads, createPage, groupPages, resolveText } from '@/domain/pages';
-import { initialData, importJson, exportJson } from '@/data/initial';
+import { initialData, importJson, exportJson, withoutSamples } from '@/data/initial';
+import { SAMPLE_BIRTH_DATE, sampleBooks, samplePages } from '@/data/seed';
+const sampleData = () => ({ ...initialData(), profile: { ...initialData().profile, birthDate: SAMPLE_BIRTH_DATE }, pages: samplePages.map((p) => ({ ...p })), books: sampleBooks.map((b) => ({ ...b })) });
 
 test('yaş: ay ve gün', () => {
   assert.deepEqual(ageAt('2026-05-14', '2026-12-13'), { months: 6, days: 29 });
@@ -46,14 +48,14 @@ test('şablondan sayfa: yeni kimlikler, taslak', () => {
 });
 
 test('gruplama: ay', () => {
-  const d = initialData();
+  const d = sampleData();
   const g = groupPages(d.pages, 'month', d.profile.birthDate);
   assert.equal(g.reduce((n, x) => n + x.pages.length, 0), d.pages.length);
   assert.ok(g[0].key >= g[g.length - 1].key, 'yeniden eskiye');
 });
 
 test('kitap: sıra ve açık kitap çiftleri', () => {
-  const d = initialData();
+  const d = sampleData();
   const book = d.books[0];
   const seq = bookSequence(book, d.pages);
   assert.equal(seq[0].kind, 'cover');
@@ -71,9 +73,33 @@ test('öğe ölçekleme oranı korur', () => {
 });
 
 test('yedek: dışa aktar / geri yükle', () => {
-  const d = initialData();
+  const d = sampleData();
   const back = importJson(exportJson(d));
   assert.deepEqual(back, d);
   assert.equal(importJson('{"x":1}'), null);
   assert.equal(importJson('bozuk'), null);
+});
+
+test('ay dönümü: sıradaki dönüm ve kalan gün', async () => {
+  const { nextMonthiversary, isMonthiversary } = await import('@/domain/dates');
+  assert.deepEqual(nextMonthiversary('2026-05-14', '2026-12-13'), { months: 7, date: '2026-12-14', daysLeft: 1, progress: 29 / 30 });
+  assert.equal(nextMonthiversary('2026-05-14', '2026-12-14')?.date, '2027-01-14');
+  assert.equal(nextMonthiversary('2026-01-31', '2026-02-10')?.date, '2026-02-28');
+  assert.equal(isMonthiversary('2026-05-14', '2026-12-14'), true);
+  assert.equal(isMonthiversary('2026-05-14', '2026-05-14'), false);
+});
+
+test('hafta başlangıcı ve gün ekleme', async () => {
+  const { addDays, weekStart } = await import('@/domain/dates');
+  assert.equal(weekStart('2026-12-15'), '2026-12-14'); // salı → pazartesi
+  assert.equal(weekStart('2026-12-20'), '2026-12-14'); // pazar → aynı haftanın pazartesisi
+  assert.equal(addDays('2026-12-30', 3), '2027-01-02');
+});
+
+test('örnekler defterde durmaz', () => {
+  assert.equal(initialData().pages.length, 0);
+  const own = { ...samplePages[0], id: 'mine', sample: false };
+  const d = withoutSamples({ ...sampleData(), pages: [...samplePages, own] });
+  assert.deepEqual(d.pages.map((p) => p.id), ['mine']);
+  assert.equal(d.books.length, 0);
 });

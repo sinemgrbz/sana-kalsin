@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { Body, H1, H2, IconButton, Screen, Small, Touchable } from '@/components/ui/kit';
+import { Body, H2, IconButton, Screen, Small, Touchable, PageTitle } from '@/components/ui/kit';
+import { samplePages } from '@/data/seed';
 import { useStore } from '@/data/store';
 import { ageAt, ageLabel, formatLong, todayIso } from '@/domain/dates';
 import { createPage, TEMPLATES } from '@/domain/pages';
@@ -18,6 +19,7 @@ export default function NewMemory() {
   const today = todayIso();
   const birth = data.profile.birthDate;
   const cols = L.isCompact ? 1 : gridFor(L.contentWidth, 300, 16, 2, 3).cols;
+  const sampleW = Math.min(gridFor(Math.min(L.contentWidth, 1120), L.isCompact ? 130 : 150, 16, 2, 6).item, 180);
   const cardW = L.isCompact ? L.contentWidth : Math.floor((Math.min(L.contentWidth, 1120) - 16 * (cols - 1)) / cols);
 
   const big = (label: string, hint: string, icon: IconName, onPress: () => void, primary?: boolean) => (
@@ -40,7 +42,7 @@ export default function NewMemory() {
       <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: -10, minHeight: 44 }}>
         <IconButton icon="close" label="Kapat" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       </View>
-      <H1 style={{ fontSize: L.isCompact ? 40 : 48, lineHeight: L.isCompact ? 42 : 50, marginTop: 4 }}>Yeni anı</H1>
+      <PageTitle style={{ marginTop: 4 }}>Yeni anı</PageTitle>
       <Body color={colors.ink2} style={{ marginTop: 6 }}>
         {formatLong(today)} · {data.profile.childName} {ageLabel(ageAt(birth, today))}
       </Body>
@@ -76,6 +78,28 @@ export default function NewMemory() {
           );
         })}
       </View>
+
+      <H2 style={{ marginTop: 34 }}>Örnek sayfalardan başla</H2>
+      <Small style={{ fontSize: 14, marginTop: 4, marginBottom: 14 }}>Beğendiğin bir sayfayı seç. Yazıları ve fotoğrafları kendinkilerle değiştir.</Small>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, maxWidth: 1120 }}>
+        {samplePages.map((p) => (
+          <Touchable
+            key={p.id}
+            accessibilityRole="button"
+            accessibilityLabel={`${p.title} tasarımıyla başla`}
+            onPress={() => router.push(`/duzenle/yeni?ornek=${p.id}`)}
+            hoverStyle={{ transform: [{ translateY: -2 }] }}
+            style={{ width: sampleW, gap: 8 }}
+          >
+            <View style={[paperShadow, { width: sampleW, height: Math.round(sampleW * PAGE_RATIO), shadowOpacity: 0.1, borderRadius: 6, overflow: 'hidden' }]}>
+              <PageCanvas page={{ ...p, date: today }} width={sampleW} birth={birth} />
+            </View>
+            <Text numberOfLines={1} style={styles.sampleLabel}>
+              {p.title}
+            </Text>
+          </Touchable>
+        ))}
+      </View>
     </Screen>
   );
 }
@@ -85,5 +109,6 @@ const styles = StyleSheet.create({
   bigLabel: { fontFamily: ui.bodyHeavy, fontSize: 17 },
   bigHint: { fontFamily: ui.bodySemi, fontSize: 13 },
   tpl: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 12, paddingRight: 16, borderRadius: radius.xl, backgroundColor: colors.paper },
+  sampleLabel: { fontFamily: ui.bodyBold, fontSize: 13, color: colors.ink },
   tplLabel: { fontFamily: ui.heading, fontSize: 19, lineHeight: 22, color: colors.ink },
 });

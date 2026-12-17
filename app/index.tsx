@@ -1,186 +1,224 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { FamilyArt } from '@/art/Art';
-import { Body, Button, IconButton, Screen, SectionHeader, Small, Touchable } from '@/components/ui/kit';
+import { MemoryCalendar } from '@/components/MemoryCalendar';
+import { Icon } from '@/components/ui/Icon';
+import { Button, Screen, Small, Touchable } from '@/components/ui/kit';
 import { useStore } from '@/data/store';
-import { ageAt, ageLabel, formatLong, formatShort, todayIso, weekdayOf } from '@/domain/dates';
+import { ageAt, ageLabel, formatLong, formatShort, isMonthiversary, nextMonthiversary, todayIso, weekdayOf } from '@/domain/dates';
+import { make } from '@/domain/elements';
 import { createPage, sortByDate, TYPE_LABELS } from '@/domain/pages';
-import type { Page } from '@/domain/types';
 import { gridFor, useLayout } from '@/layout/useLayout';
 import { PageCanvas } from '@/page/PageCanvas';
-import { PageThumb, paperShadow } from '@/page/PageThumb';
+import { PageThumb } from '@/page/PageThumb';
+import { handOff } from '@/services/handoff';
+import { pickPhoto } from '@/services/photos';
 import { ui } from '@/theme/fonts';
-import { colors, radius } from '@/theme/tokens';
+import { colors, PAGE_RATIO, radius } from '@/theme/tokens';
 
-export default function Today() {
+function greeting(): string {
+  const h = new Date().getHours();
+  if (h < 6) return 'İyi geceler';
+  if (h < 12) return 'Günaydın';
+  if (h < 18) return 'İyi günler';
+  return 'İyi akşamlar';
+}
+
+function Section({ title, action, onAction, children }: { title: string; action?: string; onAction?: () => void; children: ReactNode }) {
+  return (
+    <View>
+      <View style={styles.secHead}>
+        <Text accessibilityRole="header" style={styles.secTitle}>
+          {title}
+        </Text>
+        {action ? (
+          <Touchable accessibilityRole="link" onPress={onAction} hoverStyle={{ backgroundColor: colors.paper }} style={styles.secAction}>
+            <Text style={styles.secActionText}>{action}</Text>
+            <Icon name="next" size={15} color={colors.ink2} />
+          </Touchable>
+        ) : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/**
+ * Ana sayfa. Tek sütun, tek odak:
+ *  1. Kim, kaç aylık (en önemli bilgi, kocaman).
+ *  2. "Gün" kartı: hafta şeridi → seçili günün anıları → o güne hemen yaz / fotoğraf ekle.
+ *  3. Yarım kalanlar, son anılar.
+ */
+export default function Home() {
   const router = useRouter();
   const L = useLayout();
   const store = useStore();
   const { profile } = store.data;
+  const birth = profile.birthDate;
   const today = todayIso();
-  const age = ageAt(profile.birthDate, today);
-  const [quick, setQuick] = useState('');
+  const age = ageAt(birth, today);
+  const [text, setText] = useState('');
+  const [focused, setFocused] = useState(false);
 
-  const todays = store.saved.filter((p) => p.date === today);
-  const recent = sortByDate(store.saved).slice(0, L.isCompact ? 8 : 10);
-  const wide = L.size === 'expanded';
-  const sideW = 340;
-  const mainW = wide ? L.contentWidth - sideW - 40 : L.contentWidth;
-  const thumb = L.isCompact ? 128 : gridFor(mainW, 150, 20, 2, 6).item;
+  const todayCount = store.saved.filter((p) => p.date === today).length;
+  const recent = sortByDate(store.saved).slice(0, 8);
+  const next = nextMonthiversary(birth, today);
+  const milestoneToday = isMonthiversary(birth, today);
 
-  const saveQuick = () => {
-    const text = quick.trim();
-    if (!text) return;
+  const contentW = Math.min(L.contentWidth, 880);
+  const thumb = L.isCompact ? 132 : gridFor(contentW, 160, 20, 2, 4).item;
+
+  const saveNote = () => {
+    const t = text.trim();
+    if (!t) return;
     const p = createPage('not', today);
     const main = p.els.find((e) => e.t === 'body' && !e.bind);
-    if (main && main.t === 'body') main.text = text;
-    store.savePage({ ...p, title: text.split(/[.!?\n]/)[0].slice(0, 40), status: 'saved' });
-    setQuick('');
-    store.flash('Not bugünün sayfalarına eklendi');
+    if (main && main.t === 'body') main.text = t;
+    store.savePage({ ...p, title: t.split(/[.!?\n]/)[0].slice(0, 40), status: 'saved' });
+    setText('');
+    store.flash('Not bugüne eklendi');
   };
 
-  const open = (p: Page) => router.push(`/sayfa/${p.id}`);
+  const addPhoto = async () => {
+    const ph = await pickPhoto();
+    if (!ph) return;
+    const els = [make.photo(ph.uri, ph.aspect, 60)];
+    const t = text.trim();
+    if (t) els.push({ ...make.body(440), text: t });
+    handOff(els);
+    setText('');
+    router.push(`/duzenle/yeni?sablon=blank&tarih=${today}`);
+  };
 
-  const header = (
-    <View style={styles.topRow}>
-      {L.isCompact ? <Text style={styles.brand}>sana kalsın</Text> : <Text style={styles.dateBig}>{weekdayOf(today)}, {formatLong(today)}</Text>}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        {L.isCompact ? <Small style={{ fontFamily: ui.bodyBold, color: colors.ink }}>{weekdayOf(today)}, {formatShort(today)}</Small> : null}
-        {L.isCompact ? <IconButton icon="settings" label="Ayarlar" onPress={() => router.push('/ayarlar')} size={40} /> : null}
-      </View>
-    </View>
-  );
+  /* ---------- 1. Başlık ---------- */
 
   const hero = (
-    <View style={[styles.hero, wide ? { paddingVertical: 30, paddingHorizontal: 34 } : null]}>
-      <View style={{ flex: 1, gap: 10, justifyContent: 'center' }}>
-        <Text style={[styles.heroName, wide ? { fontSize: 48, lineHeight: 50 } : null]}>{profile.childName}</Text>
-        {wide ? (
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-            <Text style={styles.heroNum}>{age ? age.months : 0}</Text>
-            <View style={{ paddingBottom: 12 }}>
-              <Text style={styles.heroUnit}>ay</Text>
-              <Text style={styles.heroDays}>{age ? age.days : 0} gün</Text>
-            </View>
-          </View>
-        ) : (
-          <View style={styles.agePill}>
-            <Text style={styles.agePillText}>{ageLabel(age)}</Text>
-          </View>
-        )}
+    <View>
+      <View style={styles.topRow}>
+        <View style={styles.avatar}>
+          <FamilyArt kind="kucak" width={56} height={56} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.greet}>{greeting()}</Text>
+          <Text style={styles.date}>
+            {weekdayOf(today)}, {formatLong(today)}
+          </Text>
+        </View>
       </View>
-      <View style={[styles.heroArt, wide ? { width: 210, height: 210, borderRadius: 105 } : null]}>
-        <FamilyArt kind="kucak" width={wide ? 202 : 108} height={wide ? 202 : 108} />
+      <Text accessibilityRole="header" style={[styles.headline, L.isCompact ? { fontSize: 28, lineHeight: 36, letterSpacing: -0.4 } : null]}>
+        {profile.childName} bugün{'\n'}
+        <Text style={{ color: colors.cherry }}>{ageLabel(age)}</Text>
+      </Text>
+      {milestoneToday ? (
+        <View style={[styles.chip, { backgroundColor: colors.cherry }]}>
+          <Icon name="sparkle" size={15} color="#FFFFFF" />
+          <Text style={[styles.chipText, { color: '#FFFFFF' }]}>Bugün {age?.months}. ay dönümü, mutlu ay dönümleri!</Text>
+        </View>
+      ) : next ? (
+        <View style={styles.chip}>
+          <Icon name="sparkle" size={15} color={colors.cherry} />
+          <Text style={styles.chipText}>
+            {next.months}. ay dönümüne {next.daysLeft} gün kaldı · {formatShort(next.date)}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+
+  /* ---------- 2. Gün kartı ---------- */
+
+  const dayCard = (
+    <View style={styles.card}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.dayTitle}>Bugün</Text>
+          {todayCount ? <Small>Bugün {todayCount} anı ekledin</Small> : null}
+        </View>
+        <MemoryCalendar pages={store.saved} birth={birth} childName={profile.childName} />
+      </View>
+
+      <View style={[styles.composer, focused ? styles.composerOn : null]}>
+        <TextInput
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          accessibilityLabel="Bugün neler oldu?"
+          value={text}
+          onChangeText={setText}
+          placeholder={todayCount ? 'Bugüne bir not daha ekle…' : 'Bugün neler oldu? Bir cümle bile yeter…'}
+          placeholderTextColor={colors.muted}
+          multiline
+          style={styles.input}
+        />
+        <View style={styles.composerBar}>
+          <Touchable accessibilityRole="button" onPress={addPhoto} hoverStyle={{ backgroundColor: colors.paper }} style={styles.tool}>
+            <Icon name="photo" size={19} color={colors.ink} />
+            <Text style={styles.toolText}>Fotoğraf</Text>
+          </Touchable>
+          <Touchable accessibilityRole="button" onPress={() => router.push(`/yeni`)} hoverStyle={{ backgroundColor: colors.paper }} style={styles.tool}>
+            <Icon name="paper" size={19} color={colors.ink} />
+            <Text style={styles.toolText}>{L.isCompact ? 'Tasarım' : 'Hazır tasarımlar'}</Text>
+          </Touchable>
+          <View style={{ flex: 1 }} />
+          <Button label="Kaydet" size="sm" onPress={saveNote} disabled={!text.trim()} />
+        </View>
       </View>
     </View>
   );
 
-  const quickCard = (
-    <View style={styles.quick}>
-      <Text nativeID="quick-label" style={styles.quickTitle}>
-        Bugün ne oldu?
-      </Text>
-      <TextInput
-        accessibilityLabelledBy="quick-label"
-        accessibilityLabel="Bugün ne oldu?"
-        value={quick}
-        onChangeText={setQuick}
-        placeholder="Bir cümle bile yeter…"
-        placeholderTextColor={colors.muted}
-        multiline
-        style={styles.quickInput}
-      />
-      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        <Button label="Not olarak ekle" size="sm" onPress={saveQuick} disabled={!quick.trim()} />
-        <Button label="Sayfa yap" size="sm" kind="secondary" icon="pen" onPress={() => router.push('/yeni')} />
-      </View>
-    </View>
-  );
+  /* ---------- 3. Yarım kalanlar ve son anılar ---------- */
 
   const drafts = store.drafts.length ? (
-    <View>
-      <SectionHeader title="Yarım kalanlar" />
-      <View style={{ gap: 10 }}>
-        {store.drafts.slice(0, 4).map((d) => (
-          <Touchable key={d.id} accessibilityRole="button" onPress={() => router.push(`/duzenle/${d.id}`)} hoverStyle={{ backgroundColor: '#E8E3D9' }} style={styles.draft}>
-            <View style={[paperShadow, { shadowOpacity: 0 }]}>
-              <PageCanvas page={d} width={52} birth={profile.birthDate} />
+    <Section title="Yarım kalanlar">
+      <View style={{ gap: 8 }}>
+        {store.drafts.slice(0, 3).map((d) => (
+          <Touchable key={d.id} accessibilityRole="button" onPress={() => router.push(`/duzenle/${d.id}`)} hoverStyle={{ backgroundColor: colors.surface }} style={styles.draft}>
+            <View style={styles.draftThumb}>
+              <PageCanvas page={d} width={34} birth={birth} />
             </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.draftTitle} numberOfLines={1}>
+            <View style={{ flex: 1 }}>
+              <Text numberOfLines={1} style={styles.draftTitle}>
                 {d.title || TYPE_LABELS[d.type]}
               </Text>
-              <Small>Taslak · {formatShort(d.date)}</Small>
+              <Small style={{ fontSize: 12 }}>{formatShort(d.date)} · taslak</Small>
             </View>
-            <Text style={{ fontFamily: ui.bodyHeavy, fontSize: 14, color: colors.cherry }}>Devam et</Text>
+            <Text style={styles.draftGo}>Devam et</Text>
+            <Icon name="next" size={16} color={colors.cherry} />
           </Touchable>
         ))}
       </View>
-    </View>
+    </Section>
   ) : null;
 
-  const strip = (list: Page[], w: number) =>
-    L.isCompact ? (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -L.gutter }} contentContainerStyle={{ paddingHorizontal: L.gutter, gap: 14, paddingBottom: 8 }}>
-        {list.map((p) => (
-          <PageThumb key={p.id} page={p} width={w} birth={profile.birthDate} title={p.title || TYPE_LABELS[p.type]} sub={formatShort(p.date)} onPress={() => open(p)} />
-        ))}
-      </ScrollView>
-    ) : (
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
-        {list.map((p) => (
-          <PageThumb key={p.id} page={p} width={w} birth={profile.birthDate} title={p.title || TYPE_LABELS[p.type]} sub={formatShort(p.date)} onPress={() => open(p)} />
-        ))}
-      </View>
-    );
-
-  const todaySection = (
-    <View>
-      <SectionHeader title="Bugün" />
-      {todays.length ? (
-        strip(todays, L.isCompact ? 160 : thumb)
+  const recentSection = recent.length ? (
+    <Section title="Son anılar" action="Tümünü gör" onAction={() => router.push('/defter')}>
+      {L.isCompact ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -L.gutter }} contentContainerStyle={{ paddingHorizontal: L.gutter, gap: 14, paddingBottom: 6 }}>
+          {recent.map((p) => (
+            <PageThumb key={p.id} page={p} width={thumb} birth={birth} title={p.title || TYPE_LABELS[p.type]} sub={formatShort(p.date)} onPress={() => router.push(`/sayfa/${p.id}`)} />
+          ))}
+        </ScrollView>
       ) : (
-        <View style={styles.empty}>
-          <Body color={colors.ink2}>Bugün henüz bir sayfa yok. İlk satırı sen yaz.</Body>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
+          {recent.map((p) => (
+            <PageThumb key={p.id} page={p} width={thumb} birth={birth} title={p.title || TYPE_LABELS[p.type]} sub={formatShort(p.date)} onPress={() => router.push(`/sayfa/${p.id}`)} />
+          ))}
         </View>
       )}
+    </Section>
+  ) : (
+    <View style={styles.firstRun}>
+      <View style={{ width: 90, height: Math.round(90 * PAGE_RATIO), borderRadius: 4, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }} />
+      <Text style={styles.dayTitle}>Defterin seni bekliyor</Text>
+      <Small style={{ textAlign: 'center' }}>Yukarıdan ilk notunu yaz ya da bir fotoğraf ekle.</Small>
     </View>
   );
 
-  const recentSection = recent.length ? (
-    <View>
-      <SectionHeader title="Son sayfalar" action="Defter →" onAction={() => router.push('/defter')} />
-      {strip(recent, thumb)}
-    </View>
-  ) : null;
-
-  if (wide) {
-    return (
-      <Screen>
-        {header}
-        <View style={{ marginTop: 18 }}>{hero}</View>
-        <View style={{ flexDirection: 'row', gap: 40, marginTop: 32, alignItems: 'flex-start' }}>
-          <View style={{ flex: 1, minWidth: 0, gap: 34 }}>
-            {todaySection}
-            {recentSection}
-          </View>
-          <View style={{ width: sideW, gap: 28 }}>
-            {quickCard}
-            {drafts}
-          </View>
-        </View>
-      </Screen>
-    );
-  }
-
   return (
-    <Screen max={760}>
-      {header}
-      <View style={{ marginTop: 12 }}>{hero}</View>
-      <View style={{ marginTop: 20 }}>{quickCard}</View>
-      <View style={{ marginTop: 28, gap: 28 }}>
-        {todaySection}
+    <Screen max={880 + L.gutter * 2}>
+      {hero}
+      <View style={{ marginTop: 24 }}>{dayCard}</View>
+      <View style={{ marginTop: 40, gap: 40 }}>
         {drafts}
         {recentSection}
       </View>
@@ -189,22 +227,45 @@ export default function Today() {
 }
 
 const styles = StyleSheet.create({
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-  brand: { fontFamily: ui.heading, fontSize: 21, color: colors.cherry, letterSpacing: -0.3 },
-  dateBig: { fontFamily: ui.bodyBold, fontSize: 15, color: colors.ink2 },
-  hero: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 22, borderRadius: 30, backgroundColor: colors.cherry },
-  heroName: { fontFamily: ui.display, fontSize: 36, lineHeight: 38, color: '#FFFFFF', letterSpacing: -0.6 },
-  heroNum: { fontFamily: ui.display, fontSize: 140, lineHeight: 120, color: colors.butter, letterSpacing: -6 },
-  heroUnit: { fontFamily: ui.heading, fontSize: 28, color: '#FFFFFF' },
-  heroDays: { fontFamily: ui.bodySemi, fontSize: 17, color: '#FFFFFF' },
-  agePill: { alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.butter },
-  agePillText: { fontFamily: ui.bodyHeavy, fontSize: 14, color: colors.ink },
-  heroArt: { width: 116, height: 116, borderRadius: 58, borderWidth: 4, borderColor: '#FFFFFF', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF1C9' },
-  quick: { padding: 18, borderRadius: radius.xl, backgroundColor: colors.cream, gap: 10 },
-  quickTitle: { fontFamily: ui.heading, fontSize: 21, color: colors.ink },
-  quickInput: { minHeight: 56, fontFamily: ui.body, fontSize: 17, lineHeight: 24, color: colors.ink, padding: 0, textAlignVertical: 'top' },
-  draft: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 10, paddingRight: 14, borderRadius: radius.lg, backgroundColor: colors.paper },
-  draftTitle: { fontFamily: ui.bodyBold, fontSize: 16, color: colors.ink },
-  empty: { paddingVertical: 18, paddingHorizontal: 16, borderRadius: radius.lg, backgroundColor: colors.paper },
-});
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: { width: 48, height: 48, borderRadius: 24, overflow: 'hidden', backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' },
+  greet: { fontFamily: ui.bodyBold, fontSize: 15, color: colors.ink },
+  date: { fontFamily: ui.body, fontSize: 13, color: colors.ink2 },
+  headline: { fontFamily: ui.heading, fontSize: 36, lineHeight: 44, color: colors.ink, letterSpacing: -0.6, marginTop: 20 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 14, paddingVertical: 7, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.cream },
+  chipText: { fontFamily: ui.bodyBold, fontSize: 13, color: colors.ink },
 
+  card: {
+    padding: 20,
+    borderRadius: 24,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  dayTitle: { fontFamily: ui.heading, fontSize: 18, color: colors.ink },
+
+  // Not kutusu: çerçevesiz, yumuşak zeminli bir alan. Yazarken beyazlaşır ve
+  // ince bir vurgu alır; tarayıcının kendi kare odak çizgisi kapatılır.
+  composer: { marginTop: 16, borderRadius: 18, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: colors.paper },
+  composerOn: { backgroundColor: colors.surface, borderColor: 'rgba(217,29,61,0.35)', ...(Platform.OS === 'web' ? ({ boxShadow: '0 0 0 4px rgba(217,29,61,0.08)' } as object) : null) },
+  input: { minHeight: 72, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6, fontFamily: ui.body, fontSize: 15, lineHeight: 22, color: colors.ink, textAlignVertical: 'top', ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
+  composerBar: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingBottom: 8, paddingTop: 2 },
+  tool: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 10, borderRadius: 10 },
+  toolText: { fontFamily: ui.bodyBold, fontSize: 13, color: colors.ink },
+
+  secHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  secTitle: { fontFamily: ui.heading, fontSize: 18, color: colors.ink },
+  secAction: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10 },
+  secActionText: { fontFamily: ui.bodyBold, fontSize: 13, color: colors.ink2 },
+
+  draft: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 14, borderRadius: 14, backgroundColor: colors.paper },
+  draftThumb: { borderRadius: 3, overflow: 'hidden', borderWidth: 1, borderColor: colors.line },
+  draftTitle: { fontFamily: ui.bodyBold, fontSize: 14, color: colors.ink },
+  draftGo: { fontFamily: ui.bodyBold, fontSize: 13, color: colors.cherry },
+
+  firstRun: { alignItems: 'center', gap: 8, paddingVertical: 32 },
+});
