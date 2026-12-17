@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 import { DateField } from '@/components/ui/DateField';
 import { Icon } from '@/components/ui/Icon';
-import { Body, Button, H2, Label, Row, Screen, Sheet, Small, PageTitle } from '@/components/ui/kit';
+import { Body, Button, H2, Label, PageTitle, Row, Screen, Sheet, SheetActions, Small, TextField } from '@/components/ui/kit';
 import { useStore } from '@/data/store';
 import { exportJson, importJson, initialData } from '@/data/repository';
 import { ageAt, ageLabel, todayIso } from '@/domain/dates';
 import { canOpenBackup, openBackup, saveBackup } from '@/services/backup';
-import { ui } from '@/theme/fonts';
 import { colors, radius } from '@/theme/tokens';
 
 export default function Settings() {
@@ -20,14 +19,9 @@ export default function Settings() {
       <PageTitle>Ayarlar</PageTitle>
 
       <H2 style={{ marginTop: 26, marginBottom: 8 }}>Çocuğun</H2>
-      <Label nativeID="cn">Adı</Label>
-      <TextInput
-        accessibilityLabelledBy="cn"
-        accessibilityLabel="Çocuğun adı"
-        value={profile.childName}
-        onChangeText={(v) => store.setProfile({ childName: v })}
-        style={{ fontFamily: ui.heading, fontSize: 22, color: colors.ink, borderBottomWidth: 2, borderBottomColor: colors.ink, paddingVertical: 6, marginBottom: 12 }}
-      />
+      <View style={{ marginBottom: 14 }}>
+        <TextField label="Adı" value={profile.childName} onChangeText={(v) => store.setProfile({ childName: v })} placeholder="Bebeğinin adı" />
+      </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 50, borderBottomWidth: 1, borderBottomColor: colors.line }}>
         <View>
           <Label>Doğum tarihi</Label>
@@ -66,20 +60,19 @@ export default function Settings() {
         </Body>
       </View>
 
-      <Sheet open={confirm === 'reset'} onClose={() => setConfirm('')} title="Her şey silinsin mi?">
-        <Body color={colors.ink3}>Senin sayfaların ve kitapların dahil her şey silinir, defter boş olarak yeniden başlar. Önce yedek almanı öneririz.</Body>
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-          <Button label="Vazgeç" kind="secondary" grow onPress={() => setConfirm('')} />
+      <Sheet open={confirm === 'reset'} onClose={() => setConfirm('')} title="Her şey silinsin mi?" subtitle="Tüm sayfaların ve kitapların silinir, defter boş olarak yeniden başlar. Bu geri alınamaz; önce yedek almanı öneririz.">
+        <SheetActions>
           <Button
-            label="Her şeyi sil"
-            grow
+            label="Evet, her şeyi sil"
+            icon="trash"
             onPress={() => {
               store.replaceAll(initialData());
               setConfirm('');
               store.flash('Defter sıfırlandı');
             }}
           />
-        </View>
+          <Button label="Vazgeç" kind="secondary" onPress={() => setConfirm('')} />
+        </SheetActions>
       </Sheet>
     </Screen>
   );

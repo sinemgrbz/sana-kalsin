@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Modal,
   Platform,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   type PressableProps,
   type StyleProp,
@@ -305,7 +306,14 @@ export function Screen({
 /* ---------- Alt sayfa / iletişim kutusu ---------- */
 
 /** Telefonda alttan açılan sayfa, geniş ekranda ortada iletişim kutusu. */
-export function Sheet({ open, onClose, title, children, width = 480 }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; width?: number }) {
+type SheetProps = { open: boolean; onClose: () => void; title?: string; subtitle?: string; children: ReactNode; width?: number };
+
+/**
+ * Açılır pencere. Telefonda alttan kayar, geniş ekranda ortada açılır.
+ * Her zaman: beyaz yüzey, kısa başlık, isteğe bağlı açıklama satırı ve
+ * sağ üstte belirgin bir kapatma düğmesi. İçerik uzunsa kendi içinde kayar.
+ */
+export function Sheet({ open, onClose, title, subtitle, children, width = 460 }: SheetProps) {
   const L = useLayout();
   const insets = useSafeAreaInsets();
   return (
@@ -317,16 +325,23 @@ export function Sheet({ open, onClose, title, children, width = 480 }: { open: b
           style={[
             sh.box,
             L.isCompact
-              ? { borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingBottom: 24 + insets.bottom, maxHeight: '90%' }
-              : { width: Math.min(width, L.width - 48), borderRadius: 24, maxHeight: '86%' },
+              ? { borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingBottom: 20 + insets.bottom, maxHeight: '92%' }
+              : { width: Math.min(width, L.width - 48), borderRadius: 28, paddingBottom: 24, maxHeight: '86%' },
           ]}
         >
           {L.isCompact ? <View style={sh.grab} /> : null}
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-            {title ? <H2 style={{ flex: 1, fontSize: 24, lineHeight: 28 }}>{title}</H2> : <View style={{ flex: 1 }} />}
-            {!L.isCompact ? <IconButton icon="close" label="Kapat" onPress={onClose} size={40} /> : null}
+          <View style={sh.head}>
+            <View style={{ flex: 1, gap: 4, paddingTop: 4 }}>
+              {title ? (
+                <Text accessibilityRole="header" style={sh.title}>
+                  {title}
+                </Text>
+              ) : null}
+              {subtitle ? <Text style={sh.subtitle}>{subtitle}</Text> : null}
+            </View>
+            <IconButton icon="close" label="Kapat" onPress={onClose} size={36} tone="soft" />
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ paddingBottom: 2 }}>
             {children}
           </ScrollView>
         </View>
@@ -335,10 +350,76 @@ export function Sheet({ open, onClose, title, children, width = 480 }: { open: b
   );
 }
 
+/** Pencerenin altındaki düğmeler: ana eylem üstte ve tam genişlikte. */
+export function SheetActions({ children, row }: { children: ReactNode; row?: boolean }) {
+  return <View style={[{ marginTop: 22, gap: 10 }, row ? { flexDirection: 'row' } : null]}>{children}</View>;
+}
+
+/** Etiketli yazı alanı: yumuşak zemin, yazarken beyazlaşır ve ince bir vurgu alır. */
+export function TextField({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  hint,
+  autoFocus,
+  onSubmitEditing,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (v: string) => void;
+  placeholder?: string;
+  hint?: string;
+  autoFocus?: boolean;
+  onSubmitEditing?: () => void;
+}) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={tf.label}>{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.muted}
+        autoFocus={autoFocus}
+        onSubmitEditing={onSubmitEditing}
+        returnKeyType="done"
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[tf.input, focused ? tf.inputOn : null]}
+      />
+      {hint ? <Text style={tf.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+const tf = StyleSheet.create({
+  label: { fontFamily: ui.bodyBold, fontSize: 13, color: colors.ink },
+  input: {
+    height: 50,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    backgroundColor: colors.paper,
+    fontFamily: ui.bodySemi,
+    fontSize: 16,
+    color: colors.ink,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
+  },
+  inputOn: { backgroundColor: colors.surface, borderColor: 'rgba(217,29,61,0.4)', ...(Platform.OS === 'web' ? ({ boxShadow: '0 0 0 4px rgba(217,29,61,0.08)' } as object) : null) },
+  hint: { fontFamily: ui.body, fontSize: 12.5, lineHeight: 18, color: colors.ink2 },
+});
+
 const sh = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: colors.scrim },
-  box: { backgroundColor: colors.bg, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 24 },
-  grab: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: 'rgba(37,34,31,0.2)', marginBottom: 10 },
+  box: { backgroundColor: colors.surface, paddingHorizontal: 22, paddingTop: 18, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 30, shadowOffset: { width: 0, height: 10 } },
+  grab: { position: 'absolute', top: 8, alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(37,34,31,0.16)' },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 16 },
+  title: { fontFamily: ui.heading, fontSize: 20, lineHeight: 26, color: colors.ink, letterSpacing: -0.2 },
+  subtitle: { fontFamily: ui.body, fontSize: 14, lineHeight: 20, color: colors.ink2 },
 });
 
 /* ---------- Bildirim ---------- */

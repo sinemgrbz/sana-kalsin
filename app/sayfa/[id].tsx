@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddToBookSheet } from '@/book/BookSheets';
-import { Body, Button, H1, IconButton, Row, Sheet, Small } from '@/components/ui/kit';
+import { Body, Button, H1, IconButton, Row, Sheet, SheetActions, Small } from '@/components/ui/kit';
 import { useKeys } from '@/components/ui/useKeys';
 import { useStore } from '@/data/store';
 import { ageAt, ageLabel, formatLong } from '@/domain/dates';
@@ -96,13 +96,11 @@ export default function PageView() {
         <Sheet open={sheet === 'actions'} onClose={() => setSheet('')} title={page.title || TYPE_LABELS[page.type]}>
           {actions}
         </Sheet>
-        <Sheet open={sheet === 'delete'} onClose={() => setSheet('')} title="Sayfa silinsin mi?">
-          <Body color={colors.ink3}>Bu sayfa defterden ve eklendiği kitaplardan kaldırılır. Geri alınamaz.</Body>
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-            <Button label="Vazgeç" kind="secondary" grow onPress={() => setSheet('')} />
+        <Sheet open={sheet === 'delete'} onClose={() => setSheet('')} title="Bu anı silinsin mi?" subtitle="Sayfa defterden ve eklendiği kitaplardan kaldırılır. Bu geri alınamaz.">
+          <SheetActions>
             <Button
-              label="Sil"
-              grow
+              label="Evet, sil"
+              icon="trash"
               onPress={() => {
                 store.deletePage(page.id);
                 setSheet('');
@@ -110,7 +108,8 @@ export default function PageView() {
                 router.replace('/defter');
               }}
             />
-          </View>
+            <Button label="Vazgeç" kind="secondary" onPress={() => setSheet('')} />
+          </SheetActions>
         </Sheet>
         <AddToBookSheet open={sheet === 'book'} onClose={() => setSheet('')} pageIds={[page.id]} />
       </>

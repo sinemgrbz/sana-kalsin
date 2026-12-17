@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { bookHeight, bookShadow, COVER_COLORS, Cover } from '@/book/BookParts';
 import { Icon } from '@/components/ui/Icon';
-import { Body, Button, H1, IconButton, Label, Screen, Segmented, Sheet, Small, SwitchRow, Touchable } from '@/components/ui/kit';
+import { Body, Button, H1, IconButton, Label, Screen, Segmented, Sheet, SheetActions, Small, SwitchRow, Touchable } from '@/components/ui/kit';
 import { useStore } from '@/data/store';
 import { formatShort } from '@/domain/dates';
 import { FORMAT_LABELS, pagesOfBook, sortByDate, TYPE_LABELS } from '@/domain/pages';
@@ -97,13 +97,11 @@ export default function BookDetail() {
 
       <EditBookSheet open={sheet === 'edit'} book={book} onClose={() => setSheet('')} />
       <AddPagesSheet open={sheet === 'add'} book={book} onClose={() => setSheet('')} birth={birth} />
-      <Sheet open={sheet === 'delete'} onClose={() => setSheet('')} title="Kitap silinsin mi?">
-        <Body color={colors.ink3}>Yalnızca kitap silinir; sayfalar defterinde kalır.</Body>
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-          <Button label="Vazgeç" kind="secondary" grow onPress={() => setSheet('')} />
+      <Sheet open={sheet === 'delete'} onClose={() => setSheet('')} title="Kitap silinsin mi?" subtitle="Yalnızca kitap silinir; sayfalar defterinde olduğu gibi kalır.">
+        <SheetActions>
           <Button
-            label="Kitabı sil"
-            grow
+            label="Evet, kitabı sil"
+            icon="trash"
             onPress={() => {
               store.deleteBook(book.id);
               setSheet('');
@@ -111,7 +109,8 @@ export default function BookDetail() {
               router.replace('/kitaplar');
             }}
           />
-        </View>
+          <Button label="Vazgeç" kind="secondary" onPress={() => setSheet('')} />
+        </SheetActions>
       </Sheet>
     </Screen>
   );

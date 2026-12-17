@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
-import { Button, Label, Row, Segmented, Sheet, Small } from '@/components/ui/kit';
+import { Pressable, Text, View } from 'react-native';
+import { Button, Label, Row, Segmented, Sheet, SheetActions, Small, TextField } from '@/components/ui/kit';
 import { useStore } from '@/data/store';
 import { FORMAT_LABELS } from '@/domain/pages';
 import type { BookFormat, CoverColor } from '@/domain/types';
@@ -35,21 +35,13 @@ export function NewBookSheet({ open, onClose, pageIds, onDone }: { open: boolean
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Yeni kitap">
+    <Sheet open={open} onClose={onClose} title="Yeni kitap" subtitle="Seçtiğin sayfalardan basılabilir bir hatıra kitabı.">
       <View style={{ flexDirection: 'row', gap: 18, alignItems: 'flex-start' }}>
         <View style={{ borderRadius: 4, overflow: 'hidden' }}>
           <Cover book={preview} width={96} />
         </View>
-        <View style={{ flex: 1, gap: 6 }}>
-          <Label nativeID="nb-title">Kitabın adı</Label>
-          <TextInput
-            accessibilityLabelledBy="nb-title"
-            accessibilityLabel="Kitabın adı"
-            value={title}
-            onChangeText={setTitle}
-            style={{ fontFamily: ui.heading, fontSize: 22, color: colors.ink, borderBottomWidth: 2, borderBottomColor: colors.ink, paddingVertical: 6 }}
-          />
-          <Small>{pageIds.length} sayfa. Sayfalar defterde aynen kalır; kitap yalnızca onlara bağlanır.</Small>
+        <View style={{ flex: 1 }}>
+          <TextField label="Kitabın adı" value={title} onChangeText={setTitle} placeholder="Örneğin: İlk yılımız" hint={`${pageIds.length} sayfa. Sayfalar defterde aynen kalır; kitap yalnızca onlara bağlanır.`} />
         </View>
       </View>
       <Label style={{ marginTop: 18, marginBottom: 6 }}>Boyut</Label>
@@ -72,7 +64,9 @@ export function NewBookSheet({ open, onClose, pageIds, onDone }: { open: boolean
           />
         ))}
       </View>
-      <Button label="Kitabı oluştur" onPress={create} style={{ marginTop: 22 }} disabled={!pageIds.length} />
+      <SheetActions>
+        <Button label="Kitabı oluştur" onPress={create} disabled={!pageIds.length} />
+      </SheetActions>
     </Sheet>
   );
 }
@@ -83,8 +77,7 @@ export function AddToBookSheet({ open, onClose, pageIds, onDone }: { open: boole
   const [creating, setCreating] = useState(false);
   return (
     <>
-      <Sheet open={open && !creating} onClose={onClose} title="Hangi kitaba?">
-        <Small style={{ marginBottom: 6 }}>Sayfa defterde olduğu gibi kalır; kitaba bir kopyası değil, bağlantısı eklenir.</Small>
+      <Sheet open={open && !creating} onClose={onClose} title="Hangi kitaba eklensin?" subtitle="Sayfa defterde olduğu gibi kalır; kitaba yalnızca bağlantısı eklenir.">
         {store.books.map((b) => (
           <Pressable
             key={b.id}

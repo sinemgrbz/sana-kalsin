@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { FamilyArt } from '@/art/Art';
 import { Icon } from '@/components/ui/Icon';
-import { Body, Button, IconButton, Screen, Sheet, Small, Touchable, PageTitle } from '@/components/ui/kit';
+import { Body, Button, IconButton, PageTitle, Screen, Sheet, SheetActions, Small, Touchable } from '@/components/ui/kit';
 import { make } from '@/domain/elements';
 import { useLayout } from '@/layout/useLayout';
 import { handOff } from '@/services/handoff';
@@ -124,13 +124,14 @@ export default function Transform() {
         {right}
       </View>
 
-      <Sheet open={consent} onClose={() => setConsent(false)} title="Fotoğrafın dışarıya gönderilecek">
-        <Body color={colors.ink3}>
+      <Sheet open={consent} onClose={() => setConsent(false)} title="Fotoğrafın dışarıya gönderilecek" subtitle={`Seçtiğin stil: ${styleLabel}`}>
+        <Body color={colors.ink2} style={{ fontSize: 14, lineHeight: 21 }}>
           Çizim için bu fotoğraf, sunucumuz üzerinden harici bir yapay zekâ görsel servisine gönderilir. Orijinali defterinde gizli ve ayrı kalır. Servisin fotoğrafı ne kadar sakladığını gizlilik sayfasında anlatıyoruz.
         </Body>
-        <Text style={{ fontFamily: ui.bodyBold, fontSize: 14, color: colors.ink, marginTop: 12 }}>Stil: {styleLabel}</Text>
-        <Button label="Anladım, gönder" onPress={send} style={{ marginTop: 16 }} />
-        <Button label="Vazgeç" kind="ghost" onPress={() => setConsent(false)} style={{ marginTop: 6 }} />
+        <SheetActions>
+          <Button label="Anladım, gönder" onPress={send} />
+          <Button label="Vazgeç" kind="secondary" onPress={() => setConsent(false)} />
+        </SheetActions>
       </Sheet>
     </Screen>
   );

@@ -5,10 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FAMILY_KINDS, FAMILY_LABELS, FamilyArt, STICKER_KINDS, STICKER_LABELS, StickerArt } from '@/art/Art';
 import { DateField } from '@/components/ui/DateField';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { Body, Button, IconButton, Label, Sheet, Small, SwitchRow, Touchable } from '@/components/ui/kit';
+import { Body, Button, IconButton, Label, Sheet, SheetActions, Small, SwitchRow, TextField, Touchable } from '@/components/ui/kit';
 import { useKeys } from '@/components/ui/useKeys';
 import { useStore } from '@/data/store';
-import { formatLong, todayIso } from '@/domain/dates';
+import { ageAt, ageLabel, formatLong, todayIso } from '@/domain/dates';
 import { isText, make, scaleElement } from '@/domain/elements';
 import { createPage, nextY, TYPE_LABELS } from '@/domain/pages';
 import type { Page, PageElement, TemplateKey } from '@/domain/types';
@@ -389,28 +389,30 @@ export default function Editor() {
     );
   });
 
+  const saveAge = ageAt(birth, page.date);
+  const saveSubtitle = `${formatLong(page.date)}${saveAge ? ` · ${store.data.profile.childName} ${ageLabel(saveAge)}` : ''}`;
+
   const sheets = (
     <>
-      <Sheet open={sheet === 'save'} onClose={() => setSheet('')} title="Sayfayı kaydet">
-        <Label nativeID="pt">Sayfa adı</Label>
-        <TextInput
-          accessibilityLabelledBy="pt"
-          accessibilityLabel="Sayfa adı"
-          value={title}
-          onChangeText={setTitle}
-          placeholder="Örneğin: Sabah güneşi"
-          placeholderTextColor={colors.muted}
-          style={{ fontFamily: ui.heading, fontSize: 22, color: colors.ink, borderBottomWidth: 2, borderBottomColor: colors.ink, paddingVertical: 6, marginTop: 4, marginBottom: 18 }}
-        />
-        <Button label="Deftere kaydet" onPress={() => finish('saved')} />
-        {page.status !== 'saved' || isNew ? <Button label="Taslak olarak bırak" kind="secondary" onPress={() => finish('draft')} style={{ marginTop: 10 }} /> : null}
-      </Sheet>
-      <Sheet open={sheet === 'leave'} onClose={() => setSheet('')} title="Değişiklikler ne olsun?">
-        <Body color={colors.ink3}>Kaydetmeden çıkarsan bu sayfadaki son değişiklikler kaybolur.</Body>
-        <View style={{ gap: 10, marginTop: 18 }}>
-          <Button label="Taslak olarak sakla" onPress={() => finish('draft')} />
-          <Button label="Kaydetmeden çık" kind="secondary" onPress={leave} />
+      <Sheet open={sheet === 'save'} onClose={() => setSheet('')} title="Anıyı kaydet" subtitle={saveSubtitle} width={440}>
+        <View style={styles.saveRow}>
+          <View style={styles.saveThumb}>
+            <PageCanvas page={page} width={64} birth={birth} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <TextField label="Bu anıya bir ad ver" value={title} onChangeText={setTitle} placeholder="Örneğin: İlk gülümsemen" hint="İstersen boş bırakabilirsin." onSubmitEditing={() => finish('saved')} />
+          </View>
         </View>
+        <SheetActions>
+          <Button label="Deftere kaydet" icon="check" onPress={() => finish('saved')} />
+          {page.status !== 'saved' || isNew ? <Button label="Sonra bitiririm, taslak kalsın" kind="secondary" onPress={() => finish('draft')} /> : null}
+        </SheetActions>
+      </Sheet>
+      <Sheet open={sheet === 'leave'} onClose={() => setSheet('')} title="Çıkmadan önce" subtitle="Bu sayfada kaydedilmemiş değişiklikler var. Taslak olarak saklarsan sonra kaldığın yerden devam edersin.">
+        <SheetActions>
+          <Button label="Taslak olarak sakla" onPress={() => finish('draft')} />
+          <Button label="Kaydetmeden çık" kind="ghost" onPress={leave} />
+        </SheetActions>
       </Sheet>
     </>
   );
@@ -478,6 +480,8 @@ export default function Editor() {
 }
 
 const styles = StyleSheet.create({
+  saveRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
+  saveThumb: { borderRadius: 6, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, marginTop: 2 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 8, minHeight: 56, borderBottomWidth: 1, borderBottomColor: colors.line, backgroundColor: colors.bg },
   desk: { backgroundColor: colors.desk, alignItems: 'center', justifyContent: 'center' },
   tabs: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.bg, paddingHorizontal: 8 },
